@@ -1,7 +1,7 @@
 /**
  * SpaceCodec.ets —— 纯序列化编解码（不依赖任何系统 Kit，可在本地单测中直接调用）
  */
-import { SpacePlan, PlacedItem } from '../model/SpaceModel';
+import { SpacePlan, PlacedItem, ThemeLib, DEFAULT_STYLE } from '../model/SpaceModel';
 
 export function encodePlans(plans: SpacePlan[]): string {
   return JSON.stringify(plans);
@@ -67,7 +67,12 @@ function decodeOnePlan(o: Object): SpacePlan | null {
   }
   const name: string = r['name'] as string;
   const bg: string = r['bg'] as string;
-  const plan: SpacePlan = new SpacePlan(id, name, bg);
+  const plan: SpacePlan = new SpacePlan(id, name, bg, DEFAULT_STYLE);
+  // 装修风格：旧版本数据没有该字段，或键值已失效时回落到默认风格
+  const style: string = r['style'] as string;
+  if (style !== undefined && style !== null && ThemeLib.has(style)) {
+    plan.style = style;
+  }
   const ts: number = r['updatedAt'] as number;
   if (ts !== undefined && ts !== null) {
     plan.updatedAt = ts;

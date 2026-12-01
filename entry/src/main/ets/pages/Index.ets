@@ -1,12 +1,15 @@
 /**
  * Index.ets —— 方案列表页（首页）
- * 功能：列出已保存方案 / 新建方案（命名 + 选底图）/ 长按删除 / 上限校验
+ * 功能：列出已保存方案 / 新建方案（命名 + 选房型 + 选装修风格）/ 长按删除 / 上限校验
  */
 import { promptAction, router } from '@kit.ArkUI';
 import {
   SpacePlan,
   BgLib,
   BgDef,
+  ThemeLib,
+  ThemeDef,
+  DEFAULT_STYLE,
   newId,
   formatTime,
   MAX_PLANS
@@ -20,6 +23,7 @@ struct Index {
   @State showCreate: boolean = false;
   @State newName: string = '';
   @State newBg: string = 'dorm';
+  @State newStyle: string = DEFAULT_STYLE;
 
   aboutToAppear(): void {
     PlanStore.get().init(getContext(this));
@@ -44,7 +48,7 @@ struct Index {
       this.toast('最多保存 ' + MAX_PLANS + ' 份方案，请先删掉一份');
       return;
     }
-    const plan: SpacePlan = new SpacePlan(newId('plan'), name, this.newBg);
+    const plan: SpacePlan = new SpacePlan(newId('plan'), name, this.newBg, this.newStyle);
     PlanStore.get().upsert(plan);
     this.newName = '';
     this.showCreate = false;
@@ -65,13 +69,20 @@ struct Index {
         Column()
           .width(58)
           .height(58)
-          .backgroundColor(BgLib.find(p.bg).color)
+          .backgroundColor(ThemeLib.find(p.style).wall)
           .borderRadius(12)
-          .border({ width: 1, color: BgLib.find(p.bg).wallColor })
+          .border({ width: 1, color: ThemeLib.find(p.style).rug })
+        Column()
+          .width(30)
+          .height(6)
+          .backgroundColor(ThemeLib.find(p.style).accent)
+          .borderRadius(3)
+          .margin({ top: 34 })
         Text(p.items.length.toString())
-          .fontSize(18)
+          .fontSize(15)
           .fontWeight(FontWeight.Bold)
-          .fontColor('#3C4A5E')
+          .fontColor(ThemeLib.find(p.style).ink)
+          .margin({ top: 8 })
       }
       .width(58)
       .height(58)
@@ -83,9 +94,12 @@ struct Index {
           .fontColor('#1F2937')
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
-        Text(BgLib.find(p.bg).name + ' · ' + p.items.length.toString() + ' 件物件')
+        Text(BgLib.find(p.bg).name + ' · ' + ThemeLib.find(p.style).name + ' · ' +
+          p.items.length.toString() + ' 件')
           .fontSize(12)
           .fontColor('#7A8595')
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
         Text('更新于 ' + formatTime(p.updatedAt))
           .fontSize(11)
           .fontColor('#A5AFBD')
@@ -110,6 +124,62 @@ struct Index {
     .onClick(() => {
       AppStorage.setOrCreate<string>('editPlanId', p.id);
       router.pushUrl({ url: 'pages/Editor' });
+    })
+  }
+
+  @Builder
+  bgChip(b: BgDef) {
+    Column({ space: 3 }) {
+      Text(b.name)
+        .fontSize(14)
+        .fontWeight(FontWeight.Medium)
+        .fontColor('#1F2937')
+      Text(b.desc)
+        .fontSize(10)
+        .fontColor('#7A8595')
+    }
+    .width(104)
+    .height(70)
+    .justifyContent(FlexAlign.Center)
+    .backgroundColor(b.color)
+    .borderRadius(12)
+    .border({
+      width: this.newBg === b.key ? 2.5 : 1,
+      color: this.newBg === b.key ? '#3B6FE0' : b.wallColor
+    })
+    .onClick(() => {
+      this.newBg = b.key;
+    })
+  }
+
+  @Builder
+  styleChip(t: ThemeDef) {
+    Column({ space: 5 }) {
+      Row({ space: 2 }) {
+        Column().width(7).height(28).backgroundColor(t.wall).borderRadius(2)
+        Column().width(7).height(28).backgroundColor(t.floor).borderRadius(2)
+        Column().width(7).height(28).backgroundColor(t.rug).borderRadius(2)
+        Column().width(7).height(28).backgroundColor(t.accent).borderRadius(2)
+      }
+      Text(t.name)
+        .fontSize(12)
+        .fontWeight(FontWeight.Medium)
+        .fontColor('#1F2937')
+      Text(t.desc)
+        .fontSize(9)
+        .fontColor('#7A8595')
+    }
+    .width(96)
+    .height(78)
+    .justifyContent(FlexAlign.Center)
+    .backgroundColor('#FFFFFF')
+    .borderRadius(12)
+    .border({
+      width: this.newStyle === t.key ? 2.5 : 1,
+      color: this.newStyle === t.key ? '#3B6FE0' : '#E2E6EC'
+    })
+    .onClick(() => {
+      this.newStyle = t.key;
     })
   }
 
@@ -147,7 +217,7 @@ struct Index {
             } else {
               ForEach(this.plans, (p: SpacePlan) => {
                 this.planCard(p)
-              }, (p: SpacePlan) => p.id)
+              }, (p: SpacePlan) => p.id + '_' + p.updatedAt.toString())
             }
           }
           .width('100%')
@@ -172,6 +242,7 @@ struct Index {
             }
             this.newName = '';
             this.newBg = 'dorm';
+            this.newStyle = DEFAULT_STYLE;
             this.showCreate = true;
           })
       }
@@ -189,53 +260,66 @@ struct Index {
             this.showCreate = false;
           })
 
-        Column({ space: 16 }) {
+        Column({ space: 12 }) {
           Text('新建空间方案')
             .fontSize(18)
             .fontWeight(FontWeight.Medium)
             .fontColor('#1F2937')
             .width('100%')
 
-          TextInput({ placeholder: '给方案起个名字，比如「我的宿舍」', text: this.newName })
-            .height(46)
-            .fontSize(15)
-            .borderRadius(12)
-            .backgroundColor('#F2F4F7')
-            .onChange((v: string) => {
-              this.newName = v;
-            })
-
-          Column({ space: 8 }) {
-            Text('选择底图')
-              .fontSize(13)
-              .fontColor('#7A8595')
-              .width('100%')
-            Row({ space: 12 }) {
-              ForEach(BgLib.ALL, (b: BgDef) => {
-                Column({ space: 6 }) {
-                  Text(b.name)
-                    .fontSize(14)
-                    .fontWeight(FontWeight.Medium)
-                    .fontColor('#1F2937')
-                  Text(b.desc)
-                    .fontSize(11)
-                    .fontColor('#7A8595')
-                }
-                .layoutWeight(1)
-                .height(76)
-                .justifyContent(FlexAlign.Center)
-                .backgroundColor(b.color)
+          Scroll() {
+            Column({ space: 14 }) {
+              TextInput({ placeholder: '给方案起个名字，比如「我的宿舍」', text: this.newName })
+                .height(46)
+                .fontSize(15)
                 .borderRadius(12)
-                .border({
-                  width: this.newBg === b.key ? 2 : 1,
-                  color: this.newBg === b.key ? '#3B6FE0' : b.wallColor
+                .backgroundColor('#F2F4F7')
+                .onChange((v: string) => {
+                  this.newName = v;
                 })
-                .onClick(() => {
-                  this.newBg = b.key;
-                })
-              }, (b: BgDef) => b.key)
+
+              Column({ space: 8 }) {
+                Text('选择房型')
+                  .fontSize(13)
+                  .fontColor('#7A8595')
+                  .width('100%')
+                Scroll() {
+                  Row({ space: 10 }) {
+                    ForEach(BgLib.ALL, (b: BgDef) => {
+                      this.bgChip(b)
+                    }, (b: BgDef) => b.key)
+                  }
+                }
+                .scrollable(ScrollDirection.Horizontal)
+                .scrollBar(BarState.Off)
+                .width('100%')
+              }
+              .alignItems(HorizontalAlign.Start)
+
+              Column({ space: 8 }) {
+                Text('选择装修风格')
+                  .fontSize(13)
+                  .fontColor('#7A8595')
+                  .width('100%')
+                Scroll() {
+                  Row({ space: 10 }) {
+                    ForEach(ThemeLib.ALL, (t: ThemeDef) => {
+                      this.styleChip(t)
+                    }, (t: ThemeDef) => t.key)
+                  }
+                }
+                .scrollable(ScrollDirection.Horizontal)
+                .scrollBar(BarState.Off)
+                .width('100%')
+              }
+              .alignItems(HorizontalAlign.Start)
             }
+            .width('100%')
+            .padding({ bottom: 4 })
           }
+          .layoutWeight(1)
+          .scrollBar(BarState.Off)
+          .align(Alignment.Top)
 
           Row({ space: 12 }) {
             Button('取消')
@@ -258,6 +342,7 @@ struct Index {
           }
         }
         .width('100%')
+        .constraintSize({ maxHeight: '72%' })
         .padding(20)
         .backgroundColor(Color.White)
         .borderRadius({ topLeft: 20, topRight: 20 })
