@@ -156,7 +156,8 @@ export class ThemeLib {
         'chair': '#E9A8BC',
         'wardrobe': '#E39AB2',
         'shelf': '#F2D6DE',
-        'lamp': '#FFD9A0'
+        'sofa': '#F7C6D2',
+        'tea': '#FBE7ED'
       }
     },
     {
@@ -175,7 +176,8 @@ export class ThemeLib {
         'chair': '#6C86B8',
         'wardrobe': '#54699A',
         'shelf': '#657FAE',
-        'lamp': '#9ED9F2'
+        'sofa': '#6E8FC4',
+        'tea': '#8FC6E8'
       }
     },
     {
@@ -194,7 +196,8 @@ export class ThemeLib {
         'chair': '#8FAE8B',
         'wardrobe': '#7E9C86',
         'shelf': '#A9C3A4',
-        'lamp': '#F2D08A'
+        'sofa': '#93B48E',
+        'tea': '#C9B79A'
       }
     },
     {
@@ -213,7 +216,8 @@ export class ThemeLib {
         'chair': '#8C6239',
         'wardrobe': '#7A5236',
         'shelf': '#9C7550',
-        'lamp': '#E8C170'
+        'sofa': '#9C7550',
+        'tea': '#C49A6C'
       }
     }
   ];
@@ -257,7 +261,8 @@ export class ItemLib {
     { type: 'chair', name: '椅子', w: 38, h: 38, color: '#9AA5B1', icon: 'C' },
     { type: 'wardrobe', name: '衣柜', w: 62, h: 42, color: '#8E7CC3', icon: 'W' },
     { type: 'shelf', name: '书架', w: 74, h: 32, color: '#6FAE8E', icon: 'S' },
-    { type: 'lamp', name: '台灯', w: 30, h: 30, color: '#E8B54D', icon: 'L' }
+    { type: 'sofa', name: '沙发', w: 100, h: 46, color: '#D98BA6', icon: 'F' },
+    { type: 'tea', name: '茶几', w: 62, h: 36, color: '#C9A66B', icon: 'T' }
   ];
 
   static find(type: string): ItemDef {
