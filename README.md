@@ -1,0 +1,84 @@
+# 空间造物局 SpaceCraft
+
+HarmonyOS 期末大作业作品，选题方向为「交互式空间布置与方案编辑」（主题二）。
+
+一款单机运行的二维空间布置工具：在宿舍或展位底图上直接摆放物件，拖动、缩放、旋转调整布局，应用实时给出越界与重叠反馈，方案可命名保存并在应用重启后完整恢复。
+
+## 功能
+
+| 模块 | 能力 |
+| --- | --- |
+| 方案管理 | 命名新建方案、选择底图、列表展示概况、长按删除、最多 5 份的上限校验 |
+| 画布编辑 | 添加 6 类物件、点选、单指拖动、按钮缩放、按钮旋转、置顶、删除 |
+| 冲突检测 | 拖出画布自动贴边钳制、旋转后外接矩形回算、明显重叠红色高亮与计数提示 |
+| 历史回退 | 操作快照栈，最多 30 步撤销与重做 |
+| 数据持久化 | Preferences 存储方案 JSON，进程结束后重新打开仍可恢复 |
+
+## 技术要点
+
+- ArkTS 严格模式 + ArkUI 声明式布局，Stage 模型单 HAP
+- 画布使用 Canvas 命令式绘制，避免拖动过程中组件重建打断手势
+- 业务规则（几何钳制、重叠判定、数量上限、名称校验）抽为纯函数，便于单元测试
+- 编解码独立成模块，反序列化逐字段还原并容错
+- 单元测试使用 hypium，覆盖正常、边界、异常三类场景
+
+## 开发环境
+
+| 项目 | 版本 |
+| --- | --- |
+| DevEco Studio | 5.0.13.230 |
+| HarmonyOS SDK | 5.0.5 (API 17) |
+| 开发语言 | ArkTS / ArkUI |
+| 模型 | Stage |
+
+## 目录结构
+
+```
+entry/src/main/ets/
+├── model/SpaceModel.ets      数据模型：底图库、物件库、方案与物件类、时间格式化
+├── common/SpaceCodec.ets     序列化与反序列化（纯函数）
+├── common/SpaceRules.ets     几何钳制、重叠判定、数量与名称校验（纯函数）
+├── common/PlanStore.ets      Preferences 持久化仓库
+├── pages/Index.ets           方案列表页
+└── pages/Editor.ets          画布编辑页（Canvas 绘制与触摸交互）
+entry/src/test/LocalUnit.test.ets   本地单元测试（8 条）
+docs/空间造物局-软件需求说明书.docx   需求说明书
+```
+
+## 运行方法
+
+1. 使用 DevEco Studio 5.0.13 及以上版本打开本工程。
+2. 打开 `File > Project Structure > Signing Configs`，勾选自动生成签名（需登录已实名认证的华为账号）。
+3. 连接 HarmonyOS 5.0.0 及以上的真机，或在支持虚拟化的开发机上启动模拟器。
+4. 点击 Run 运行 `entry` 模块。
+
+若仅需预览界面，可使用 IDE 内置 Previewer 打开 `pages/Index`；编辑器页面需在预览器页面下拉框中手动选择 `pages/Editor`。
+
+## 单元测试
+
+在 DevEco Studio 中打开 `entry/src/test/LocalUnit.test.ets`，点击 Run 运行本地单元测试；或使用命令行：
+
+```
+hvigorw test --mode module -p module=entry@default -p product=default
+```
+
+当前 8 条用例全部通过，测试结果文件位于：
+
+```
+entry/.test/default/intermediates/test/coverage_data/test_result.txt
+```
+
+覆盖率报告位于：
+
+```
+entry/.test/default/outputs/test/reports/index.html
+```
+
+## 文档
+
+- 软件需求说明书：`docs/空间造物局-软件需求说明书.docx`
+
+## 作者
+
+- GitHub 账号：ggzllgxzly
+- 仓库地址：https://github.com/ggzllgxzly/SpaceCraft
