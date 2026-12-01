@@ -9,14 +9,15 @@
  *   3. 方案增加 style 字段，旧数据缺少该字段时自动回落到默认风格
  */
 
-/** 房型（底图）定义 */
+/** 空间底图（户型）定义 */
 export interface BgDef {
   key: string;
   name: string;
   desc: string;
   color: string;      // 地面主色
   wallColor: string;  // 墙面 / 轮廓色
-  beds: number;       // 可容纳床位数，0 表示非宿舍空间
+  layout: string;     // 户型结构：plain / twin / quad / hexa / alcove / dining
+  zones: number;      // 分区数量（铺位 / 座位），0 表示非住宿空间
 }
 
 /** 物件定义 */
@@ -66,17 +67,66 @@ export const CONFLICT_RATIO: number = 0.12;
 /** 默认装修风格 */
 export const DEFAULT_STYLE: string = 'ballet';
 
-/** 房型库 */
+/** 户型库：6 种不同的空间结构，靠地面分区与内部隔断区分，而非只换颜色 */
 export class BgLib {
   static readonly ALL: BgDef[] = [
-    { key: 'single', name: '单人间', desc: '独居 · 约 5㎡', color: '#EDF4FF', wallColor: '#D7E6F7', beds: 1 },
-    { key: 'double', name: '双人间', desc: '两人合住 · 约 8㎡', color: '#EFF7F1', wallColor: '#D5E8DC', beds: 2 },
-    { key: 'dorm', name: '四人间', desc: '上床下桌 · 约 12㎡', color: '#F4F1FB', wallColor: '#DED6F2', beds: 4 },
-    { key: 'six', name: '六人间', desc: '上下铺 · 约 16㎡', color: '#FFF7EF', wallColor: '#F2E0CB', beds: 6 },
-    { key: 'eight', name: '八人间', desc: '上下铺 · 约 20㎡', color: '#F3F6FA', wallColor: '#D9E2EC', beds: 8 },
-    { key: 'booth', name: '社团展位', desc: '3m × 3m 标准摊位', color: '#FFF5E9', wallColor: '#F6DFC4', beds: 0 }
+    {
+      key: 'studio',
+      name: '单人套间',
+      desc: '一室一厅 · 约 5㎡',
+      color: '#EFEFEA',
+      wallColor: '#D9D8CF',
+      layout: 'plain',
+      zones: 1
+    },
+    {
+      key: 'twin',
+      name: '双人房',
+      desc: '双床对侧 · 约 9㎡',
+      color: '#F3EEE6',
+      wallColor: '#DCD2C2',
+      layout: 'twin',
+      zones: 2
+    },
+    {
+      key: 'quad',
+      name: '四人合住',
+      desc: '四铺位 · 约 14㎡',
+      color: '#EDF2F0',
+      wallColor: '#CFDCD6',
+      layout: 'quad',
+      zones: 4
+    },
+    {
+      key: 'hexa',
+      name: '六人通铺',
+      desc: '六铺位 · 约 18㎡',
+      color: '#F5F0EA',
+      wallColor: '#E2D5C5',
+      layout: 'hexa',
+      zones: 6
+    },
+    {
+      key: 'alcove',
+      name: '凹室开间',
+      desc: '带内凹储物间 · 约 16㎡',
+      color: '#EEEFF5',
+      wallColor: '#D4D7E3',
+      layout: 'alcove',
+      zones: 2
+    },
+    {
+      key: 'dining',
+      name: '会客空间',
+      desc: '圆形会客区 · 约 12㎡',
+      color: '#F2EEE9',
+      wallColor: '#DBD2C7',
+      layout: 'dining',
+      zones: 0
+    }
   ];
 
+  /** 取户型；未知或旧版键值一律回落到第一个户型，保证旧数据不崩 */
   static find(key: string): BgDef {
     for (let i = 0; i < BgLib.ALL.length; i++) {
       if (BgLib.ALL[i].key === key) {
@@ -260,7 +310,7 @@ export class PlacedItem {
 export class SpacePlan {
   id: string = '';
   name: string = '';
-  bg: string = 'dorm';              // 房型键
+  bg: string = 'studio';           // 户型键
   style: string = DEFAULT_STYLE;   // 装修风格键
   items: PlacedItem[] = [];
   updatedAt: number = 0;
