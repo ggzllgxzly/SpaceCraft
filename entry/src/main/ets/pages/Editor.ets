@@ -1,16 +1,16 @@
 /**
  * Editor.ets —— 空间编辑页（核心）
- * 用 Canvas 命令式绘制：墙面 + 地面 + 地毯 + 图片化家具
+ * 渲染方式：Canvas 画房间（墙 / 地 / 地毯 / 户型分区），家具用 Image 组件叠在上层。
+ *   家具不走 Canvas 的原因：drawImage(PixelMap) 在部分环境画不出来，
+ *   Image 组件既稳又清晰，位置、旋转、尺寸完全由数据驱动。
+ * 能力：
+ *   - 六种户型各有独立的地面分区结构
  *   - 家具只能摆在地面区域（画布上方是墙，不允许压墙）
- *   - 单指拖动摆放（带边界钳制与反馈）
- *   - 选中后用按钮缩放 / 旋转 / 置顶 / 删除（手势 + 按钮混合编辑）
- *   - 撤销 / 重做（快照栈）
- *   - 重叠冲突检测并高亮
- *   - 装修风格切换：墙面、地面、地毯与家具素材整体联动
+ *   - 单指拖动、按钮缩放 / 旋转 / 置顶 / 删除
+ *   - 撤销 / 重做（快照栈）、重叠冲突高亮
+ *   - 装修风格切换：墙地颜色与家具素材整体联动
  */
 import { router, promptAction } from '@kit.ArkUI';
-import { image } from '@kit.ImageKit';
-import { resourceManager } from '@kit.LocalizationKit';
 import {
   SpacePlan,
   PlacedItem,
@@ -36,23 +36,20 @@ import { clampScale, clampToCanvas, detectConflicts } from '../common/SpaceRules
 @Component
 struct Editor {
   @State planName: string = '未命名方案';
-  @State bgKey: string = 'dorm';
+  @State bgKey: string = 'studio';
   @State styleKey: string = DEFAULT_STYLE;
   @State items: PlacedItem[] = [];
+  @State viewItems: PlacedItem[] = [];
   @State selectedId: string = '';
   @State conflictCount: number = 0;
   @State canUndo: boolean = false;
   @State canRedo: boolean = false;
-  @State thumbSeed: number = 0;
 
   private planId: string = '';
   private ctxReady: boolean = false;
   private history: string[] = [];
   private hIndex: number = -1;
   private conflictIds: string[] = [];
-  private pmMap: Map<string, PixelMap> = new Map();
-  private pmW: Map<string, number> = new Map();
-  private pmH: Map<string, number> = new Map();
 
   // 拖动状态
   private dragId: string = '';
@@ -84,7 +81,7 @@ struct Editor {
       this.planName = '演示方案';
     }
     this.resetHistory();
-    this.loadFurni();
+    this.syncView();
   }
 
   // ==================== 家具素材 ====================
@@ -163,36 +160,18 @@ struct Editor {
     return $r('app.media.furni_ballet_lamp');
   }
 
-  /** 预加载 4 套风格 × 6 类家具，共 24 张位图（解码为 PixelMap 供 Canvas 绘制） */
-  async loadFurni(): Promise<void> {
-    const styles: string[] = ['ballet', 'tech', 'forest', 'vintage'];
-    const resMgr: resourceManager.ResourceManager = getContext(this).resourceManager;
-    for (let i = 0; i < styles.length; i++) {
-      const s: string = styles[i];
-      for (let j = 0; j < ItemLib.ALL.length; j++) {
-        const t: string = ItemLib.ALL[j].type;
-        const key: string = s + '_' + t;
-        try {
-          const rid: number = this.furniRes(s, t).id;
-          const data: Uint8Array = await resMgr.getMediaContent(rid);
-          const src: image.ImageSource = image.createImageSource(data.buffer as ArrayBuffer);
-          const pm: image.PixelMap = await src.createPixelMap();
-          const info: image.ImageInfo = await pm.getImageInfo();
-          this.pmMap.set(key, pm);
-          this.pmW.set(key, info.size.width);
-          this.pmH.set(key, info.size.height);
-        } catch (err) {
-          // 单张素材解码失败不影响其它家具，绘制时回落到色块
-        }
-      }
-    }
-    this.draw();
+  /** 把 items 同步给渲染层（按 z 升序，保证上层盖住下层） */
+  syncView(): void {
+    const arr: PlacedItem[] = this.items.slice();
+    arr.sort((a: PlacedItem, b: PlacedItem): number => a.z - b.z);
+    this.viewItems = arr;
   }
 
-  // ==================== 绘制 ====================
+  // ==================== 绘制房间 ====================
 
   draw(): void {
     if (!this.ctxReady) {
+      this.syncView();
       return;
     }
     const c: CanvasRenderingContext2D = this.ctx;
@@ -222,16 +201,14 @@ struct Editor {
     c.fillStyle = th.wall;
     c.fillRect(0, 0, CANVAS_W, WALL_H);
 
-    // 4) 踢脚线：让墙与地的分界一眼看清
+    // 4) 踢脚线
     c.fillStyle = th.rug;
     c.fillRect(0, WALL_H - 6, CANVAS_W, 6);
 
-    // 5) 墙面挂画（三块错落画框）
+    // 5) 墙上挂画与挂钟
     this.drawFrame(c, 34, 30, 46, 34, th.accent);
     this.drawFrame(c, 96, 48, 38, 52, th.rug);
     this.drawFrame(c, 148, 26, 56, 40, th.accent);
-
-    // 6) 挂钟
     c.fillStyle = th.rug;
     c.beginPath();
     c.arc(300, 46, 17, 0, Math.PI * 2);
@@ -245,35 +222,144 @@ struct Editor {
     c.lineTo(308, 50);
     c.stroke();
 
-    // 7) 地毯
-    const rugW: number = 230;
-    const rugH: number = 130;
-    c.fillStyle = th.rug;
-    c.fillRect((CANVAS_W - rugW) / 2, CANVAS_H - rugH - 20, rugW, rugH);
-    c.strokeStyle = th.accent;
-    c.lineWidth = 2;
-    c.strokeRect((CANVAS_W - rugW) / 2 + 10, CANVAS_H - rugH - 10, rugW - 20, rugH - 20);
+    // 6) 户型结构（每种户型不同）
+    this.drawLayout(c, th, bg);
 
-    // 8) 可摆放区域虚线（只框地面部分，提示家具不能上墙）
-    c.strokeStyle = th.accent;
+    // 7) 可摆放区域虚线
+    c.strokeStyle = this.alpha(th.accent, 0.75);
     c.lineWidth = 1.5;
     c.setLineDash([8, 6]);
     c.strokeRect(8, FLOOR_TOP, CANVAS_W - 16, CANVAS_H - FLOOR_TOP - 8);
     c.setLineDash([]);
 
-    // 9) 物件（按 z 从低到高）
-    const sorted: PlacedItem[] = this.items.slice();
-    sorted.sort((a: PlacedItem, b: PlacedItem): number => a.z - b.z);
-    for (let i = 0; i < sorted.length; i++) {
-      this.drawItem(sorted[i], th);
-    }
-
-    // 10) 水印
+    // 8) 水印
     c.fillStyle = this.alpha(th.ink, 0.45);
     c.font = '11vp sans-serif';
     c.textAlign = 'left';
     c.textBaseline = 'top';
     c.fillText(bg.name + ' · ' + th.name, 16, CANVAS_H - 20);
+
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    this.syncView();
+  }
+
+  /** 六种户型各自的内部结构 */
+  drawLayout(c: CanvasRenderingContext2D, th: ThemeDef, bg: BgDef): void {
+    const midX: number = CANVAS_W / 2;
+    const midY: number = (FLOOR_TOP + CANVAS_H) / 2;
+
+    if (bg.layout === 'twin') {
+      // 双人房：左右两个铺位区
+      c.strokeStyle = this.alpha(th.accent, 0.55);
+      c.lineWidth = 2;
+      c.setLineDash([]);
+      c.beginPath();
+      c.moveTo(midX, FLOOR_TOP + 10);
+      c.lineTo(midX, CANVAS_H - 10);
+      c.stroke();
+      this.drawZone(c, th, 24, FLOOR_TOP + 16, midX - 34, 130, 'A 区');
+      this.drawZone(c, th, midX + 10, FLOOR_TOP + 16, midX - 34, 130, 'B 区');
+    } else if (bg.layout === 'quad') {
+      // 四人合住：田字四铺位
+      c.strokeStyle = this.alpha(th.accent, 0.5);
+      c.lineWidth = 1.5;
+      c.setLineDash([]);
+      c.beginPath();
+      c.moveTo(midX, FLOOR_TOP + 8);
+      c.lineTo(midX, CANVAS_H - 8);
+      c.moveTo(8, midY);
+      c.lineTo(CANVAS_W - 8, midY);
+      c.stroke();
+      this.drawZone(c, th, 16, FLOOR_TOP + 12, midX - 24, midY - FLOOR_TOP - 20, '1 号铺位');
+      this.drawZone(c, th, midX + 8, FLOOR_TOP + 12, midX - 24, midY - FLOOR_TOP - 20, '2 号铺位');
+      this.drawZone(c, th, 16, midY + 8, midX - 24, CANVAS_H - midY - 18, '3 号铺位');
+      this.drawZone(c, th, midX + 8, midY + 8, midX - 24, CANVAS_H - midY - 18, '4 号铺位');
+    } else if (bg.layout === 'hexa') {
+      // 六人通铺：两列三排
+      const h1: number = FLOOR_TOP + (CANVAS_H - FLOOR_TOP) / 3;
+      const h2: number = FLOOR_TOP + (CANVAS_H - FLOOR_TOP) * 2 / 3;
+      c.strokeStyle = this.alpha(th.accent, 0.5);
+      c.lineWidth = 1.5;
+      c.setLineDash([]);
+      c.beginPath();
+      c.moveTo(midX, FLOOR_TOP + 8);
+      c.lineTo(midX, CANVAS_H - 8);
+      c.moveTo(8, h1);
+      c.lineTo(CANVAS_W - 8, h1);
+      c.moveTo(8, h2);
+      c.lineTo(CANVAS_W - 8, h2);
+      c.stroke();
+      this.drawZone(c, th, 16, FLOOR_TOP + 10, midX - 24, h1 - FLOOR_TOP - 18, '1');
+      this.drawZone(c, th, midX + 8, FLOOR_TOP + 10, midX - 24, h1 - FLOOR_TOP - 18, '2');
+      this.drawZone(c, th, 16, h1 + 8, midX - 24, h2 - h1 - 16, '3');
+      this.drawZone(c, th, midX + 8, h1 + 8, midX - 24, h2 - h1 - 16, '4');
+      this.drawZone(c, th, 16, h2 + 8, midX - 24, CANVAS_H - h2 - 16, '5');
+      this.drawZone(c, th, midX + 8, h2 + 8, midX - 24, CANVAS_H - h2 - 16, '6');
+    } else if (bg.layout === 'alcove') {
+      // 凹室开间：右侧墙面内凹出一间储物间，中间留门洞
+      c.fillStyle = this.alpha(th.rug, 0.9);
+      c.fillRect(232, 86, 96, 66);
+      c.fillStyle = th.wall;
+      c.fillRect(240, 92, 80, 54);
+      c.strokeStyle = this.alpha(th.accent, 0.6);
+      c.lineWidth = 2;
+      c.setLineDash([]);
+      c.strokeRect(240, 92, 80, 54);
+      c.beginPath();
+      c.moveTo(268, 92);
+      c.lineTo(292, 92);
+      c.stroke();
+      c.fillStyle = this.alpha(th.ink, 0.5);
+      c.font = '10vp sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText('储物间', 280, 120);
+    } else if (bg.layout === 'dining') {
+      // 会客空间：中央圆桌 + 四个座位位
+      c.fillStyle = this.alpha(th.rug, 0.95);
+      c.beginPath();
+      c.arc(midX, midY + 40, 62, 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = this.alpha(th.accent, 0.65);
+      c.lineWidth = 2;
+      c.beginPath();
+      c.arc(midX, midY + 40, 62, 0, Math.PI * 2);
+      c.stroke();
+      c.beginPath();
+      c.arc(midX, midY + 40, 42, 0, Math.PI * 2);
+      c.stroke();
+      for (let i = 0; i < 4; i++) {
+        const ang: number = Math.PI / 4 + i * Math.PI / 2;
+        c.fillStyle = this.alpha(th.accent, 0.35);
+        c.beginPath();
+        c.arc(midX + Math.cos(ang) * 96, midY + 40 + Math.sin(ang) * 96, 15, 0, Math.PI * 2);
+        c.fill();
+      }
+      
+    } else {
+      // 单人套间：一块居中的活动区
+      this.drawZone(c, th, 40, FLOOR_TOP + 24, CANVAS_W - 80, 200, '活动区');
+    }
+  }
+
+  /** 画一块浅色分区并标注 */
+  drawZone(c: CanvasRenderingContext2D, th: ThemeDef, x: number, y: number, w: number, h: number,
+           label: string): void {
+    if (w <= 0 || h <= 0) {
+      return;
+    }
+    c.fillStyle = '#FFFFFF22';
+    c.fillRect(x, y, w, h);
+    c.strokeStyle = '#00000018';
+    c.lineWidth = 1;
+    c.setLineDash([]);
+    c.strokeRect(x, y, w, h);
+    c.fillStyle = this.alpha(th.ink, 0.38);
+    c.font = '10vp sans-serif';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(label, x + w / 2, y + 12);
   }
 
   /** 十六进制色 + 透明度 -> rgba 字符串 */
@@ -292,47 +378,6 @@ struct Editor {
     c.fillRect(x, y, w, h);
     c.fillStyle = '#00000022';
     c.fillRect(x + 4, y + 4, w - 8, h - 8);
-  }
-
-  drawItem(it: PlacedItem, th: ThemeDef): void {
-    const c: CanvasRenderingContext2D = this.ctx;
-    const def: ItemDef = ItemLib.find(it.type);
-    const isSel: boolean = this.selectedId === it.id;
-    const isConflict: boolean = this.conflictIds.indexOf(it.id) >= 0;
-    const key: string = this.styleKey + '_' + it.type;
-    const pm: PixelMap | undefined = this.pmMap.get(key);
-
-    c.save();
-    c.translate(it.x, it.y);
-    c.rotate(it.rotation * Math.PI / 180);
-    c.scale(it.scale, it.scale);
-
-    if (pm !== undefined) {
-      const iw: number = this.pmW.get(key) ?? 1;
-      const ih: number = this.pmH.get(key) ?? 1;
-      // 等比例缩放塞进物件占位框，避免图片被拉变形
-      const k: number = Math.min(def.w / iw, def.h / ih);
-      const dw: number = iw * k;
-      const dh: number = ih * k;
-      c.drawImage(pm, -dw / 2, -dh / 2, dw, dh);
-    } else {
-      // 素材未解码完成时的回落：纯色块
-      c.fillStyle = ThemeLib.colorOf(this.styleKey, it.type);
-      c.fillRect(-def.w / 2, -def.h / 2, def.w, def.h);
-    }
-
-    c.setLineDash([]);
-    if (isConflict) {
-      c.strokeStyle = '#E4503E';
-      c.lineWidth = 2.5 / it.scale;
-      c.strokeRect(-def.w / 2, -def.h / 2, def.w, def.h);
-    } else if (isSel) {
-      c.strokeStyle = th.accent;
-      c.lineWidth = 2.5 / it.scale;
-      c.strokeRect(-def.w / 2, -def.h / 2, def.w, def.h);
-    }
-
-    c.restore();
   }
 
   // ==================== 几何 ====================
@@ -441,7 +486,7 @@ struct Editor {
   addItem(type: string): void {
     const n: number = this.items.length;
     const off: number = (n % 4) * 14;
-    const it: PlacedItem = new PlacedItem(newId('it'), type, 170 + off, 320 + off, this.nextZ());
+    const it: PlacedItem = new PlacedItem(newId('it'), type, 170 + off, 330 + off, this.nextZ());
     clampToCanvas(it);
     this.items.push(it);
     this.selectedId = it.id;
@@ -537,7 +582,8 @@ struct Editor {
     this.hIndex = this.history.length - 1;
     this.canUndo = this.hIndex > 0;
     this.canRedo = false;
-    this.items = this.items.slice(); // 同步 UI 上的件数
+    this.items = this.items.slice();
+    this.syncView();
   }
 
   undo(): void {
@@ -698,6 +744,26 @@ struct Editor {
     .padding({ left: 16, right: 16, top: 2, bottom: 2 })
   }
 
+  /** 画布上的一件家具：位置、尺寸完全由数据驱动 */
+  @Builder
+  furniView(it: PlacedItem) {
+    Image(this.furniRes(this.styleKey, it.type))
+      .width(ItemLib.find(it.type).w * it.scale)
+      .height(ItemLib.find(it.type).h * it.scale)
+      .objectFit(ImageFit.Contain)
+      .position({
+        x: it.x - ItemLib.find(it.type).w * it.scale / 2,
+        y: it.y - ItemLib.find(it.type).h * it.scale / 2
+      })
+      .rotate({ angle: it.rotation, centerX: '50%', centerY: '50%' })
+      .border({
+        width: this.conflictIds.indexOf(it.id) >= 0 || this.selectedId === it.id ? 2 : 0,
+        color: this.conflictIds.indexOf(it.id) >= 0 ? '#E4503E' : ThemeLib.find(this.styleKey).accent,
+        radius: 4
+      })
+      .hitTestBehavior(HitTestMode.Transparent)
+  }
+
   @Builder
   toolBar() {
     Column({ space: 4 }) {
@@ -747,20 +813,28 @@ struct Editor {
         this.selectedBar()
       }
 
-      Canvas(this.ctx)
-        .width(CANVAS_W)
-        .height(CANVAS_H)
-        .borderRadius(14)
-        .border({ width: 1, color: '#DCE1E8' })
-        .clip(true)
-        .margin({ top: 8, bottom: 8 })
-        .onReady(() => {
-          this.ctxReady = true;
-          this.draw();
-        })
-        .onTouch((e: TouchEvent) => {
-          this.handleTouch(e);
-        })
+      Stack() {
+        Canvas(this.ctx)
+          .width(CANVAS_W)
+          .height(CANVAS_H)
+          .onReady(() => {
+            this.ctxReady = true;
+            this.draw();
+          })
+
+        ForEach(this.viewItems, (it: PlacedItem) => {
+          this.furniView(it)
+        }, (it: PlacedItem) => it.id)
+      }
+      .width(CANVAS_W)
+      .height(CANVAS_H)
+      .borderRadius(14)
+      .clip(true)
+      .border({ width: 1, color: '#DCE1E8' })
+      .margin({ top: 8, bottom: 8 })
+      .onTouch((e: TouchEvent) => {
+        this.handleTouch(e);
+      })
 
       Blank()
 

@@ -22,7 +22,7 @@ struct Index {
   @State plans: SpacePlan[] = [];
   @State showCreate: boolean = false;
   @State newName: string = '';
-  @State newBg: string = 'dorm';
+  @State newBg: string = 'studio';
   @State newStyle: string = DEFAULT_STYLE;
 
   aboutToAppear(): void {
@@ -241,7 +241,7 @@ struct Index {
               return;
             }
             this.newName = '';
-            this.newBg = 'dorm';
+            this.newBg = 'studio';
             this.newStyle = DEFAULT_STYLE;
             this.showCreate = true;
           })
