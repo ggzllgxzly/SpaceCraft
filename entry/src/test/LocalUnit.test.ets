@@ -162,7 +162,23 @@ export default function localUnitTest() {
         }
       }
       // 未登记的类型应回落到物件默认色，而不是抛异常
-      expect(ThemeLib.colorOf(DEFAULT_STYLE, 'sofa')).assertEqual(ItemLib.find('sofa').color);
+      expect(ThemeLib.colorOf(DEFAULT_STYLE, 'unknown_item')).assertEqual(ItemLib.find('unknown_item').color);
+    });
+
+    it('边界_家具库已换成沙发茶几且不再有台灯', 0, () => {
+      expect(ItemLib.ALL.length).assertEqual(7);
+      const types: string[] = [];
+      for (let i = 0; i < ItemLib.ALL.length; i++) {
+        types.push(ItemLib.ALL[i].type);
+        // 每类家具都要有正的尺寸，否则画到画布上会消失
+        expect(ItemLib.ALL[i].w > 0).assertTrue();
+        expect(ItemLib.ALL[i].h > 0).assertTrue();
+      }
+      expect(types.indexOf('sofa') >= 0).assertTrue();
+      expect(types.indexOf('tea') >= 0).assertTrue();
+      expect(types.indexOf('lamp') < 0).assertTrue();
+      // 沙发比茶几大，符合真实空间里的比例关系
+      expect(ItemLib.find('sofa').w > ItemLib.find('tea').w).assertTrue();
     });
 
     it('边界_户型库覆盖六种结构且键值不重复', 0, () => {
