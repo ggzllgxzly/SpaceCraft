@@ -89,3 +89,17 @@ export function canAddPlan(current: number): boolean {
 export function isValidPlanName(name: string): boolean {
   return name.trim().length > 0;
 }
+
+/** 方案名称是否与已有方案重复（忽略首尾空格） */
+export function isDuplicateName(existing: string[], name: string): boolean {
+  const target: string = name.trim();
+  if (target.length === 0) {
+    return false;
+  }
+  for (let i = 0; i < existing.length; i++) {
+    if (existing[i].trim() === target) {
+      return true;
+    }
+  }
+  return false;
+}

@@ -49,7 +49,7 @@ export const CANVAS_W: number = 360;
 export const CANVAS_H: number = 520;
 
 /** 方案数量上限（用于边界测试） */
-export const MAX_PLANS: number = 5;
+export const MAX_PLANS: number = 10;
 
 /** 缩放上下限 */
 export const MIN_SCALE: number = 0.5;
@@ -162,20 +162,20 @@ export class ThemeLib {
     {
       key: 'tech',
       name: '未来科技风',
-      desc: '深空蓝 × 电子青',
-      wall: '#1B2340',
-      floor: '#11162A',
-      rug: '#22305A',
-      accent: '#38E1FF',
-      ink: '#DDE6FF',
-      itemText: '#BFE9FF',
+      desc: '雾蓝钢灰 × 柔光青',
+      wall: '#2F3B5C',
+      floor: '#414C6E',
+      rug: '#5A6A94',
+      accent: '#8FC6E8',
+      ink: '#E8EEFF',
+      itemText: '#F2F6FF',
       itemColors: {
-        'bed': '#2E4A7A',
-        'desk': '#1F3556',
-        'chair': '#4C6FA8',
-        'wardrobe': '#23385C',
-        'shelf': '#3A5A88',
-        'lamp': '#38E1FF'
+        'bed': '#5A78AB',
+        'desk': '#4E6690',
+        'chair': '#6C86B8',
+        'wardrobe': '#54699A',
+        'shelf': '#657FAE',
+        'lamp': '#9ED9F2'
       }
     },
     {
