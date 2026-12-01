@@ -15,6 +15,7 @@ import {
   MAX_PLANS
 } from '../model/SpaceModel';
 import { PlanStore } from '../common/PlanStore';
+import { isDuplicateName } from '../common/SpaceRules';
 
 @Entry
 @Component
@@ -44,6 +45,15 @@ struct Index {
       this.toast('先给方案起个名字');
       return;
     }
+    // 方案名称不允许重复，避免列表里出现两个一样的名字分不清
+    const names: string[] = [];
+    for (let i = 0; i < this.plans.length; i++) {
+      names.push(this.plans[i].name);
+    }
+    if (isDuplicateName(names, name)) {
+      this.toast('已经有同名方案了，换个名字吧');
+      return;
+    }
     if (this.plans.length >= MAX_PLANS) {
       this.toast('最多保存 ' + MAX_PLANS + ' 份方案，请先删掉一份');
       return;
@@ -54,6 +64,46 @@ struct Index {
     this.showCreate = false;
     this.reload();
     this.toast('已创建「' + name + '」');
+  }
+
+  /** 删除前先弹确认框，避免误触 */
+  confirmDelete(p: SpacePlan): void {
+    AlertDialog.show({
+      title: '删除方案',
+      message: '确定删除「' + p.name + '」吗？删除后无法恢复。',
+      autoCancel: true,
+      alignment: DialogAlignment.Center,
+      primaryButton: {
+        value: '取消',
+        action: () => {
+        }
+      },
+      secondaryButton: {
+        value: '确定删除',
+        fontColor: '#E4503E',
+        action: () => {
+          this.removePlan(p);
+        }
+      }
+    });
+  }
+
+  @Builder
+  deleteBtn(p: SpacePlan) {
+    Row() {
+      Text('删除')
+        .fontSize(14)
+        .fontColor('#FFFFFF')
+        .fontWeight(FontWeight.Medium)
+    }
+    .width(72)
+    .height('100%')
+    .justifyContent(FlexAlign.Center)
+    .backgroundColor('#E4503E')
+    .borderRadius(16)
+    .onClick(() => {
+      this.confirmDelete(p);
+    })
   }
 
   removePlan(p: SpacePlan): void {
@@ -115,12 +165,6 @@ struct Index {
     .padding(14)
     .backgroundColor(Color.White)
     .borderRadius(16)
-    .gesture(
-      LongPressGesture({ repeat: false, duration: 600 })
-        .onAction(() => {
-          this.removePlan(p);
-        })
-    )
     .onClick(() => {
       AppStorage.setOrCreate<string>('editPlanId', p.id);
       router.pushUrl({ url: 'pages/Editor' });
@@ -200,31 +244,40 @@ struct Index {
         .width('100%')
         .padding({ left: 20, right: 20, top: 24, bottom: 16 })
 
-        // 方案列表
-        Scroll() {
-          Column({ space: 12 }) {
-            if (this.plans.length === 0) {
-              Column({ space: 8 }) {
-                Text('还没有方案')
-                  .fontSize(15)
-                  .fontColor('#8A94A6')
-                Text('点下面的按钮，新建你的第一个空间')
-                  .fontSize(12)
-                  .fontColor('#A5AFBD')
-              }
-              .width('100%')
-              .padding({ top: 60 })
-            } else {
-              ForEach(this.plans, (p: SpacePlan) => {
+        // 方案列表：左滑露出删除按钮
+        if (this.plans.length === 0) {
+          Column({ space: 8 }) {
+            Text('还没有方案')
+              .fontSize(15)
+              .fontColor('#8A94A6')
+            Text('点下面的按钮，新建你的第一个空间')
+              .fontSize(12)
+              .fontColor('#A5AFBD')
+          }
+          .width('100%')
+          .padding({ top: 60 })
+          .layoutWeight(1)
+        } else {
+          List({ space: 12 }) {
+            ForEach(this.plans, (p: SpacePlan) => {
+              ListItem() {
                 this.planCard(p)
-              }, (p: SpacePlan) => p.id + '_' + p.updatedAt.toString())
-            }
+              }
+              .swipeAction({
+                end: {
+                  builder: () => {
+                    this.deleteBtn(p)
+                  }
+                },
+                edgeEffect: SwipeEdgeEffect.Spring
+              })
+            }, (p: SpacePlan) => p.id + '_' + p.updatedAt.toString())
           }
           .width('100%')
           .padding({ left: 20, right: 20 })
+          .layoutWeight(1)
+          .scrollBar(BarState.Off)
         }
-        .layoutWeight(1)
-        .scrollBar(BarState.Off)
 
         // 底部按钮
         Button('＋ 新建方案')
