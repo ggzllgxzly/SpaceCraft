@@ -24,7 +24,7 @@ import {
 } from '../main/ets/common/SpaceRules';
 
 export default function localUnitTest() {
-  describe('SpaceCraft 业务规则', () => {
+  describe('SpaceCraftRules', () => {
 
     // ========== 正常用例 ==========
     it('正常_方案编解码往返保持完整', 0, () => {
