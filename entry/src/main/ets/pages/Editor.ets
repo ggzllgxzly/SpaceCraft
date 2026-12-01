@@ -473,7 +473,9 @@ struct Editor {
       it.x = this.dragStartX + (tx - this.touchStartX);
       it.y = this.dragStartY + (ty - this.touchStartY);
       clampToCanvas(it);
-      this.draw();
+      // 拖动过程中房间背景是静止的，不必逐帧重绘 Canvas，
+      // 只更新家具层位置即可，避免每帧整幅重画造成的卡顿
+      this.syncView();
     } else {
       if (this.dragging) {
         this.dragging = false;
@@ -744,14 +746,17 @@ struct Editor {
     .padding({ left: 16, right: 16, top: 2, bottom: 2 })
   }
 
-  /** 画布上的一件家具：位置、尺寸完全由数据驱动 */
+  /** 画布上的一件家具：位置、尺寸完全由数据驱动
+   *  用 translate 而不是 position 来移动：translate 只走绘制层，
+   *  不会触发重新布局，拖动时更跟手 */
   @Builder
   furniView(it: PlacedItem) {
     Image(this.furniRes(this.styleKey, it.type))
       .width(ItemLib.find(it.type).w * it.scale)
       .height(ItemLib.find(it.type).h * it.scale)
       .objectFit(ImageFit.Contain)
-      .position({
+      .position({ x: 0, y: 0 })
+      .translate({
         x: it.x - ItemLib.find(it.type).w * it.scale / 2,
         y: it.y - ItemLib.find(it.type).h * it.scale / 2
       })
