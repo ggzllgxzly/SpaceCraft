@@ -26,7 +26,8 @@ import {
   overlapRatio,
   detectConflicts,
   canAddPlan,
-  isValidPlanName
+  isValidPlanName,
+  isDuplicateName
 } from '../main/ets/common/SpaceRules';
 
 export default function localUnitTest() {
@@ -93,6 +94,7 @@ export default function localUnitTest() {
     });
 
     it('边界_方案数量上限判定', 0, () => {
+      expect(MAX_PLANS).assertEqual(10);
       expect(canAddPlan(0)).assertTrue();
       expect(canAddPlan(MAX_PLANS - 1)).assertTrue();
       expect(canAddPlan(MAX_PLANS)).assertFalse();
@@ -111,6 +113,15 @@ export default function localUnitTest() {
       expect(isValidPlanName('')).assertFalse();
       expect(isValidPlanName('   ')).assertFalse();
       expect(isValidPlanName('宿舍方案')).assertTrue();
+    });
+
+    it('异常_重复方案名被识别出来', 0, () => {
+      const existing: string[] = ['粉色芭蕾小屋', '科技感书房'];
+      expect(isDuplicateName(existing, '科技感书房')).assertTrue();
+      // 首尾空格不影响判重
+      expect(isDuplicateName(existing, '  粉色芭蕾小屋  ')).assertTrue();
+      expect(isDuplicateName(existing, '森系单人房')).assertFalse();
+      expect(isDuplicateName([], '第一个方案')).assertFalse();
     });
 
     // ========== 装修风格与房型扩展用例 ==========
