@@ -15,6 +15,7 @@ import {
   MIN_SCALE,
   MAX_SCALE,
   MAX_PLANS,
+  FLOOR_TOP,
   CANVAS_W,
   CANVAS_H
 } from '../main/ets/model/SpaceModel';
@@ -75,17 +76,20 @@ export default function localUnitTest() {
       expect(clampScale(1.0)).assertEqual(1.0);
     });
 
-    it('边界_拖出画布后坐标被钳制在边界内', 0, () => {
-      // 单人床 100x66，半宽半高为 50 / 33
+    it('边界_拖出画布后坐标被钳制在地面区域内', 0, () => {
+      // 单人床 100x66，半宽半高为 50 / 33；上方有墙，纵坐标下界是「地面顶部 + 半高」
       const left: PlacedItem = new PlacedItem('i3', 'bed', -100, -100, 1);
       clampToCanvas(left);
       expect(left.x).assertEqual(50);
-      expect(left.y).assertEqual(33);
+      expect(left.y).assertEqual(FLOOR_TOP + 33);
 
       const right: PlacedItem = new PlacedItem('i4', 'bed', 9999, 9999, 1);
       clampToCanvas(right);
       expect(right.x).assertEqual(CANVAS_W - 50);
       expect(right.y).assertEqual(CANVAS_H - 33);
+
+      // 家具不允许压到墙上：任何纵坐标都不能小于地面顶部
+      expect(left.y >= FLOOR_TOP).assertTrue();
     });
 
     it('边界_方案数量上限判定', 0, () => {

@@ -54,6 +54,12 @@ export const MAX_PLANS: number = 5;
 export const MIN_SCALE: number = 0.5;
 export const MAX_SCALE: number = 2.0;
 
+/** 画布上方墙体高度（逻辑坐标），墙体区域不允许摆放家具 */
+export const WALL_H: number = 150;
+
+/** 地面可摆放区域的上沿（墙体 + 踢脚线） */
+export const FLOOR_TOP: number = WALL_H + 6;
+
 /** 覆盖比例阈值，超过即判定为明显重叠 */
 export const CONFLICT_RATIO: number = 0.12;
 

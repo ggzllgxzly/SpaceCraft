@@ -2,7 +2,7 @@
  * SpaceRules.ets —— 可单测的业务规则（纯函数，不依赖 UI / Context）
  * 页面只负责交互，判定逻辑全部集中在这里，便于测试与复用。
  */
-import { PlacedItem, CANVAS_W, CANVAS_H, MIN_SCALE, MAX_SCALE, MAX_PLANS } from '../model/SpaceModel';
+import { PlacedItem, CANVAS_W, CANVAS_H, FLOOR_TOP, MIN_SCALE, MAX_SCALE, MAX_PLANS } from '../model/SpaceModel';
 
 export interface Box {
   w: number;
@@ -36,11 +36,11 @@ export function halfBoxOf(it: PlacedItem): Box {
   return box;
 }
 
-/** 把物件钳制回画布内（越界时贴边，不丢物件） */
+/** 把物件钳制回「地面区域」内（越界时贴边，不丢物件，也不允许压到墙上） */
 export function clampToCanvas(it: PlacedItem): void {
   const b: Box = halfBoxOf(it);
   it.x = clampNum(it.x, b.w, CANVAS_W - b.w);
-  it.y = clampNum(it.y, b.h, CANVAS_H - b.h);
+  it.y = clampNum(it.y, FLOOR_TOP + b.h, CANVAS_H - b.h);
 }
 
 /** 两个物件的重叠面积占较小者面积的比例（0~1） */
