@@ -32,6 +32,138 @@ import { PlanStore } from '../common/PlanStore';
 import { encodeItems, decodeItems } from '../common/SpaceCodec';
 import { clampScale, clampToCanvas, detectConflicts } from '../common/SpaceRules';
 
+/** 取某风格下某类家具的素材资源
+ *  .ets 里 $r 的参数只能是字面量，所以只能一条条映射，不能拼字符串 */
+function furniResOf(s: string, t: string): Resource {
+  if (s === 'tech') {
+    if (t === 'bed') {
+      return $r('app.media.furni_tech_bed');
+    }
+    if (t === 'desk') {
+      return $r('app.media.furni_tech_desk');
+    }
+    if (t === 'chair') {
+      return $r('app.media.furni_tech_chair');
+    }
+    if (t === 'wardrobe') {
+      return $r('app.media.furni_tech_wardrobe');
+    }
+    if (t === 'shelf') {
+      return $r('app.media.furni_tech_shelf');
+    }
+    if (t === 'sofa') {
+      return $r('app.media.furni_tech_sofa');
+    }
+    if (t === 'tea') {
+      return $r('app.media.furni_tech_tea');
+    }
+    return $r('app.media.furni_tech_shelf');
+  }
+  if (s === 'forest') {
+    if (t === 'bed') {
+      return $r('app.media.furni_forest_bed');
+    }
+    if (t === 'desk') {
+      return $r('app.media.furni_forest_desk');
+    }
+    if (t === 'chair') {
+      return $r('app.media.furni_forest_chair');
+    }
+    if (t === 'wardrobe') {
+      return $r('app.media.furni_forest_wardrobe');
+    }
+    if (t === 'shelf') {
+      return $r('app.media.furni_forest_shelf');
+    }
+    if (t === 'sofa') {
+      return $r('app.media.furni_forest_sofa');
+    }
+    if (t === 'tea') {
+      return $r('app.media.furni_forest_tea');
+    }
+    return $r('app.media.furni_forest_shelf');
+  }
+  if (s === 'vintage') {
+    if (t === 'bed') {
+      return $r('app.media.furni_vintage_bed');
+    }
+    if (t === 'desk') {
+      return $r('app.media.furni_vintage_desk');
+    }
+    if (t === 'chair') {
+      return $r('app.media.furni_vintage_chair');
+    }
+    if (t === 'wardrobe') {
+      return $r('app.media.furni_vintage_wardrobe');
+    }
+    if (t === 'shelf') {
+      return $r('app.media.furni_vintage_shelf');
+    }
+    if (t === 'sofa') {
+      return $r('app.media.furni_vintage_sofa');
+    }
+    if (t === 'tea') {
+      return $r('app.media.furni_vintage_tea');
+    }
+    return $r('app.media.furni_vintage_shelf');
+  }
+  if (t === 'bed') {
+    return $r('app.media.furni_ballet_bed');
+  }
+  if (t === 'desk') {
+    return $r('app.media.furni_ballet_desk');
+  }
+  if (t === 'chair') {
+    return $r('app.media.furni_ballet_chair');
+  }
+  if (t === 'wardrobe') {
+    return $r('app.media.furni_ballet_wardrobe');
+  }
+  if (t === 'shelf') {
+    return $r('app.media.furni_ballet_shelf');
+  }
+  if (t === 'sofa') {
+    return $r('app.media.furni_ballet_sofa');
+  }
+  if (t === 'tea') {
+    return $r('app.media.furni_ballet_tea');
+  }
+  return $r('app.media.furni_ballet_shelf');
+}
+
+/** 画布上的一件家具
+ *  做成独立子组件 + @Prop 是为了让缩放 / 旋转能实时刷新：
+ *  直接用 @Builder 画，属性变了 ArkUI 不会重新渲染（ForEach 只按 id 复用组件） */
+@Component
+struct FurniNode {
+  @Prop type: string = 'bed';
+  @Prop styleKey: string = DEFAULT_STYLE;
+  @Prop centerX: number = 0;
+  @Prop centerY: number = 0;
+  @Prop itemW: number = 0;
+  @Prop itemH: number = 0;
+  @Prop rotation: number = 0;
+  @Prop picked: boolean = false;
+  @Prop conflict: boolean = false;
+  @Prop frameColor: string = '#3B6FE0';
+
+  build() {
+    Image(furniResOf(this.styleKey, this.type))
+      .width(this.itemW)
+      .height(this.itemH)
+      .objectFit(ImageFit.Contain)
+      .position({ x: 0, y: 0 })
+      .translate({ x: this.centerX - this.itemW / 2, y: this.centerY - this.itemH / 2 })
+      .rotate({ angle: this.rotation, centerX: '50%', centerY: '50%' })
+      .border({
+        width: this.conflict || this.picked ? 2 : 0,
+        color: this.conflict ? '#E4503E' : this.frameColor,
+        radius: 4
+      })
+      .hitTestBehavior(HitTestMode.Transparent)
+  }
+}
+
 @Entry
 @Component
 struct Editor {
@@ -49,7 +181,7 @@ struct Editor {
   private ctxReady: boolean = false;
   private history: string[] = [];
   private hIndex: number = -1;
-  private conflictIds: string[] = [];
+  @State conflictIds: string[] = [];
 
   // 拖动状态
   private dragId: string = '';
@@ -58,6 +190,7 @@ struct Editor {
   private touchStartX: number = 0;
   private touchStartY: number = 0;
   private dragging: boolean = false;
+  private lastSyncAt: number = 0;
 
   private settings: RenderingContextSettings = new RenderingContextSettings(true);
   private ctx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.settings);
@@ -84,105 +217,9 @@ struct Editor {
     this.syncView();
   }
 
-  // ==================== 家具素材 ====================
+  // 家具素材映射见文件顶部的 furniResOf()：家具节点是独立子组件，也要用它，
+  // 所以不能放在 struct 内部当方法
 
-  /** 取某风格下某类家具的素材资源（.ets 里 $r 只能是字面量，所以逐个映射） */
-  furniRes(s: string, t: string): Resource {
-    if (s === 'tech') {
-      if (t === 'bed') {
-        return $r('app.media.furni_tech_bed');
-      }
-      if (t === 'desk') {
-        return $r('app.media.furni_tech_desk');
-      }
-      if (t === 'chair') {
-        return $r('app.media.furni_tech_chair');
-      }
-      if (t === 'wardrobe') {
-        return $r('app.media.furni_tech_wardrobe');
-      }
-      if (t === 'shelf') {
-        return $r('app.media.furni_tech_shelf');
-      }
-      if (t === 'sofa') {
-        return $r('app.media.furni_tech_sofa');
-      }
-      if (t === 'tea') {
-        return $r('app.media.furni_tech_tea');
-      }
-      return $r('app.media.furni_tech_shelf');
-    }
-    if (s === 'forest') {
-      if (t === 'bed') {
-        return $r('app.media.furni_forest_bed');
-      }
-      if (t === 'desk') {
-        return $r('app.media.furni_forest_desk');
-      }
-      if (t === 'chair') {
-        return $r('app.media.furni_forest_chair');
-      }
-      if (t === 'wardrobe') {
-        return $r('app.media.furni_forest_wardrobe');
-      }
-      if (t === 'shelf') {
-        return $r('app.media.furni_forest_shelf');
-      }
-      if (t === 'sofa') {
-        return $r('app.media.furni_forest_sofa');
-      }
-      if (t === 'tea') {
-        return $r('app.media.furni_forest_tea');
-      }
-      return $r('app.media.furni_forest_shelf');
-    }
-    if (s === 'vintage') {
-      if (t === 'bed') {
-        return $r('app.media.furni_vintage_bed');
-      }
-      if (t === 'desk') {
-        return $r('app.media.furni_vintage_desk');
-      }
-      if (t === 'chair') {
-        return $r('app.media.furni_vintage_chair');
-      }
-      if (t === 'wardrobe') {
-        return $r('app.media.furni_vintage_wardrobe');
-      }
-      if (t === 'shelf') {
-        return $r('app.media.furni_vintage_shelf');
-      }
-      if (t === 'sofa') {
-        return $r('app.media.furni_vintage_sofa');
-      }
-      if (t === 'tea') {
-        return $r('app.media.furni_vintage_tea');
-      }
-      return $r('app.media.furni_vintage_shelf');
-    }
-    if (t === 'bed') {
-      return $r('app.media.furni_ballet_bed');
-    }
-    if (t === 'desk') {
-      return $r('app.media.furni_ballet_desk');
-    }
-    if (t === 'chair') {
-      return $r('app.media.furni_ballet_chair');
-    }
-    if (t === 'wardrobe') {
-      return $r('app.media.furni_ballet_wardrobe');
-    }
-    if (t === 'shelf') {
-      return $r('app.media.furni_ballet_shelf');
-    }
-    if (t === 'sofa') {
-      return $r('app.media.furni_ballet_sofa');
-    }
-    if (t === 'tea') {
-      return $r('app.media.furni_ballet_tea');
-    }
-    return $r('app.media.furni_ballet_shelf');
-  }
 
   /** 把 items 同步给渲染层（按 z 升序，保证上层盖住下层） */
   syncView(): void {
@@ -497,9 +534,13 @@ struct Editor {
       it.x = this.dragStartX + (tx - this.touchStartX);
       it.y = this.dragStartY + (ty - this.touchStartY);
       clampToCanvas(it);
-      // 拖动过程中房间背景是静止的，不必逐帧重绘 Canvas，
-      // 只更新家具层位置即可，避免每帧整幅重画造成的卡顿
-      this.syncView();
+      // 拖动过程中房间背景是静止的，不必逐帧重绘 Canvas；
+      // 家具层按屏幕刷新节奏（约 16ms）更新，避免触摸事件过快时堆积
+      const now: number = Date.now();
+      if (now - this.lastSyncAt >= 16) {
+        this.lastSyncAt = now;
+        this.syncView();
+      }
     } else {
       if (this.dragging) {
         this.dragging = false;
@@ -770,29 +811,6 @@ struct Editor {
     .padding({ left: 16, right: 16, top: 2, bottom: 2 })
   }
 
-  /** 画布上的一件家具：位置、尺寸完全由数据驱动
-   *  用 translate 而不是 position 来移动：translate 只走绘制层，
-   *  不会触发重新布局，拖动时更跟手 */
-  @Builder
-  furniView(it: PlacedItem) {
-    Image(this.furniRes(this.styleKey, it.type))
-      .width(ItemLib.find(it.type).w * it.scale)
-      .height(ItemLib.find(it.type).h * it.scale)
-      .objectFit(ImageFit.Contain)
-      .position({ x: 0, y: 0 })
-      .translate({
-        x: it.x - ItemLib.find(it.type).w * it.scale / 2,
-        y: it.y - ItemLib.find(it.type).h * it.scale / 2
-      })
-      .rotate({ angle: it.rotation, centerX: '50%', centerY: '50%' })
-      .border({
-        width: this.conflictIds.indexOf(it.id) >= 0 || this.selectedId === it.id ? 2 : 0,
-        color: this.conflictIds.indexOf(it.id) >= 0 ? '#E4503E' : ThemeLib.find(this.styleKey).accent,
-        radius: 4
-      })
-      .hitTestBehavior(HitTestMode.Transparent)
-  }
-
   @Builder
   toolBar() {
     Column({ space: 4 }) {
@@ -803,7 +821,7 @@ struct Editor {
         Row({ space: 10 }) {
           ForEach(ItemLib.ALL, (d: ItemDef) => {
             Column({ space: 2 }) {
-              Image(this.furniRes(this.styleKey, d.type))
+              Image(furniResOf(this.styleKey, d.type))
                 .width(38)
                 .height(34)
                 .objectFit(ImageFit.Contain)
@@ -852,7 +870,18 @@ struct Editor {
           })
 
         ForEach(this.viewItems, (it: PlacedItem) => {
-          this.furniView(it)
+          FurniNode({
+            type: it.type,
+            styleKey: this.styleKey,
+            centerX: it.x,
+            centerY: it.y,
+            itemW: ItemLib.find(it.type).w * it.scale,
+            itemH: ItemLib.find(it.type).h * it.scale,
+            rotation: it.rotation,
+            picked: this.selectedId === it.id,
+            conflict: this.conflictIds.indexOf(it.id) >= 0,
+            frameColor: ThemeLib.find(this.styleKey).accent
+          })
         }, (it: PlacedItem) => it.id)
       }
       .width(CANVAS_W)
