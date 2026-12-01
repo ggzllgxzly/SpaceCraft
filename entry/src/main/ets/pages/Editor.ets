@@ -16,26 +16,11 @@ import {
   BgLib,
   newId,
   CANVAS_W,
-  CANVAS_H,
-  MIN_SCALE,
-  MAX_SCALE
+  CANVAS_H
 } from '../model/SpaceModel';
-import { PlanStore, encodeItems, decodeItems } from '../common/PlanStore';
-
-interface Box {
-  w: number;
-  h: number;
-}
-
-function clampNum(v: number, min: number, max: number): number {
-  if (v < min) {
-    return min;
-  }
-  if (v > max) {
-    return max;
-  }
-  return v;
-}
+import { PlanStore } from '../common/PlanStore';
+import { encodeItems, decodeItems } from '../common/SpaceCodec';
+import { clampScale, clampToCanvas, detectConflicts } from '../common/SpaceRules';
 
 @Entry
 @Component
@@ -202,17 +187,6 @@ struct Editor {
     return z + 1;
   }
 
-  /** 旋转后的外接矩形半宽半高 */
-  halfBox(it: PlacedItem): Box {
-    const w: number = it.getW();
-    const h: number = it.getH();
-    const rad: number = it.rotation * Math.PI / 180;
-    const bw: number = Math.abs(w * Math.cos(rad)) + Math.abs(h * Math.sin(rad));
-    const bh: number = Math.abs(w * Math.sin(rad)) + Math.abs(h * Math.cos(rad));
-    const box: Box = { w: bw / 2, h: bh / 2 };
-    return box;
-  }
-
   /** 命中检测：从最上层往下找 */
   hitTest(px: number, py: number): string {
     const sorted: PlacedItem[] = this.items.slice();
@@ -234,39 +208,8 @@ struct Editor {
     return '';
   }
 
-  /** 两个物件的 AABB 重叠比例 */
-  overlapRatio(a: PlacedItem, b: PlacedItem): number {
-    const ba: Box = this.halfBox(a);
-    const bb: Box = this.halfBox(b);
-    const ox: number = (ba.w + bb.w) - Math.abs(a.x - b.x);
-    const oy: number = (ba.h + bb.h) - Math.abs(a.y - b.y);
-    if (ox <= 0 || oy <= 0) {
-      return 0;
-    }
-    const overlap: number = ox * oy;
-    const areaA: number = ba.w * 2 * ba.h * 2;
-    const areaB: number = bb.w * 2 * bb.h * 2;
-    const minArea: number = areaA < areaB ? areaA : areaB;
-    if (minArea <= 0) {
-      return 0;
-    }
-    return overlap / minArea;
-  }
-
   checkConflicts(showTip: boolean): void {
-    const ids: string[] = [];
-    for (let i = 0; i < this.items.length; i++) {
-      for (let j = i + 1; j < this.items.length; j++) {
-        if (this.overlapRatio(this.items[i], this.items[j]) > 0.12) {
-          if (ids.indexOf(this.items[i].id) < 0) {
-            ids.push(this.items[i].id);
-          }
-          if (ids.indexOf(this.items[j].id) < 0) {
-            ids.push(this.items[j].id);
-          }
-        }
-      }
-    }
+    const ids: string[] = detectConflicts(this.items, 0.12);
     this.conflictIds = ids;
     this.conflictCount = ids.length;
     if (showTip && ids.length > 0) {
@@ -313,11 +256,9 @@ struct Editor {
       if (it === null) {
         return;
       }
-      const half: Box = this.halfBox(it);
-      const nx: number = this.dragStartX + (tx - this.touchStartX);
-      const ny: number = this.dragStartY + (ty - this.touchStartY);
-      it.x = clampNum(nx, half.w, CANVAS_W - half.w);
-      it.y = clampNum(ny, half.h, CANVAS_H - half.h);
+      it.x = this.dragStartX + (tx - this.touchStartX);
+      it.y = this.dragStartY + (ty - this.touchStartY);
+      clampToCanvas(it);
       this.draw();
     } else {
       if (this.dragging) {
@@ -359,11 +300,8 @@ struct Editor {
     if (it === null) {
       return;
     }
-    it.scale = clampNum(it.scale * k, MIN_SCALE, MAX_SCALE);
-    // 缩放后可能越界，重新钳制位置
-    const half: Box = this.halfBox(it);
-    it.x = clampNum(it.x, half.w, CANVAS_W - half.w);
-    it.y = clampNum(it.y, half.h, CANVAS_H - half.h);
+    it.scale = clampScale(it.scale * k);
+    clampToCanvas(it);
     this.commit();
     this.checkConflicts(false);
   }
@@ -377,9 +315,7 @@ struct Editor {
     if (it.rotation < 0) {
       it.rotation = it.rotation + 360;
     }
-    const half: Box = this.halfBox(it);
-    it.x = clampNum(it.x, half.w, CANVAS_W - half.w);
-    it.y = clampNum(it.y, half.h, CANVAS_H - half.h);
+    clampToCanvas(it);
     this.commit();
     this.checkConflicts(false);
   }
