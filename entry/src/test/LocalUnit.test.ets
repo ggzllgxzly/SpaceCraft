@@ -115,11 +115,11 @@ export default function localUnitTest() {
 
     // ========== 装修风格与房型扩展用例 ==========
     it('正常_装修风格往返后仍然保留', 0, () => {
-      const plan: SpacePlan = new SpacePlan('p2', '森系宿舍', 'six', 'forest');
+      const plan: SpacePlan = new SpacePlan('p2', '森系四人房', 'quad', 'forest');
       plan.items.push(new PlacedItem('i5', 'shelf', 120, 300, 1));
       const back: SpacePlan[] = decodePlans(encodePlans([plan]));
       expect(back.length).assertEqual(1);
-      expect(back[0].bg).assertEqual('six');
+      expect(back[0].bg).assertEqual('quad');
       expect(back[0].style).assertEqual('forest');
       expect(back[0].items.length).assertEqual(1);
     });
@@ -152,6 +152,27 @@ export default function localUnitTest() {
       }
       // 未登记的类型应回落到物件默认色，而不是抛异常
       expect(ThemeLib.colorOf(DEFAULT_STYLE, 'sofa')).assertEqual(ItemLib.find('sofa').color);
+    });
+
+    it('边界_户型库覆盖六种结构且键值不重复', 0, () => {
+      expect(BgLib.ALL.length >= 6).assertTrue();
+      const layouts: string[] = [];
+      for (let i = 0; i < BgLib.ALL.length; i++) {
+        const b = BgLib.ALL[i];
+        expect(b.key.length > 0).assertTrue();
+        expect(b.layout.length > 0).assertTrue();
+        // 户型键不能重复，否则旧方案会被错误匹配
+        for (let j = 0; j < i; j++) {
+          expect(BgLib.ALL[j].key === b.key).assertFalse();
+        }
+        if (layouts.indexOf(b.layout) < 0) {
+          layouts.push(b.layout);
+        }
+      }
+      // 六种户型至少要有 5 种互不相同的结构，避免"只换颜色"
+      expect(layouts.length >= 5).assertTrue();
+      // 未知户型键要回落到第一个户型，保证旧数据能打开
+      expect(BgLib.find('legacy_dorm').key).assertEqual(BgLib.ALL[0].key);
     });
   });
 }
