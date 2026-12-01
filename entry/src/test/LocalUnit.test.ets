@@ -7,6 +7,11 @@ import { describe, it, expect } from '@ohos/hypium';
 import {
   PlacedItem,
   SpacePlan,
+  ThemeLib,
+  ThemeDef,
+  BgLib,
+  DEFAULT_STYLE,
+  ItemLib,
   MIN_SCALE,
   MAX_SCALE,
   MAX_PLANS,
@@ -102,6 +107,47 @@ export default function localUnitTest() {
       expect(isValidPlanName('')).assertFalse();
       expect(isValidPlanName('   ')).assertFalse();
       expect(isValidPlanName('宿舍方案')).assertTrue();
+    });
+
+    // ========== 装修风格与房型扩展用例 ==========
+    it('正常_装修风格往返后仍然保留', 0, () => {
+      const plan: SpacePlan = new SpacePlan('p2', '森系宿舍', 'six', 'forest');
+      plan.items.push(new PlacedItem('i5', 'shelf', 120, 300, 1));
+      const back: SpacePlan[] = decodePlans(encodePlans([plan]));
+      expect(back.length).assertEqual(1);
+      expect(back[0].bg).assertEqual('six');
+      expect(back[0].style).assertEqual('forest');
+      expect(back[0].items.length).assertEqual(1);
+    });
+
+    it('异常_未知风格键回落为默认风格', 0, () => {
+      // 模拟旧版本数据：没有 style 字段
+      const rawNoStyle: string = '[{"id":"p3","name":"旧方案","bg":"dorm","items":[]}]';
+      const back1: SpacePlan[] = decodePlans(rawNoStyle);
+      expect(back1.length).assertEqual(1);
+      expect(back1[0].style).assertEqual(DEFAULT_STYLE);
+
+      // 模拟风格键已失效的数据
+      const rawBadStyle: string = '[{"id":"p4","name":"坏风格","bg":"dorm","style":"unknown_style","items":[]}]';
+      const back2: SpacePlan[] = decodePlans(rawBadStyle);
+      expect(back2.length).assertEqual(1);
+      expect(back2[0].style).assertEqual(DEFAULT_STYLE);
+      expect(ThemeLib.has('unknown_style')).assertFalse();
+    });
+
+    it('边界_风格库与房型库数量满足要求且配色完整', 0, () => {
+      expect(ThemeLib.ALL.length >= 3).assertTrue();
+      expect(BgLib.ALL.length >= 5).assertTrue();
+      // 每种风格都必须覆盖全部物件类型，避免出现取不到颜色而回落
+      for (let i = 0; i < ThemeLib.ALL.length; i++) {
+        const t: ThemeDef = ThemeLib.ALL[i];
+        for (let j = 0; j < ItemLib.ALL.length; j++) {
+          const c: string = ThemeLib.colorOf(t.key, ItemLib.ALL[j].type);
+          expect(c.length > 0).assertTrue();
+        }
+      }
+      // 未登记的类型应回落到物件默认色，而不是抛异常
+      expect(ThemeLib.colorOf(DEFAULT_STYLE, 'sofa')).assertEqual(ItemLib.find('sofa').color);
     });
   });
 }
