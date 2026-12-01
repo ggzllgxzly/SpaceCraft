@@ -1,26 +1,46 @@
 /**
  * SpaceModel.ets —— 空间造物局：数据模型 + 静态素材库
- * 说明：所有坐标使用「逻辑坐标」（画布宽 360、高 560），与屏幕像素解耦，
+ * 说明：所有坐标使用「逻辑坐标」（画布宽 360、高 520），与屏幕像素解耦，
  *      这样缩放/旋转换算简单，也不受不同设备分辨率影响。
+ *
+ * v1.1 扩展：
+ *   1. 房型从 2 种扩展为 6 种（单人间 / 双人间 / 四人间 / 六人间 / 八人间 / 社团展位）
+ *   2. 新增「装修风格」主题库（4 种），风格决定墙面、地面、地毯、家具配色
+ *   3. 方案增加 style 字段，旧数据缺少该字段时自动回落到默认风格
  */
 
-/** 底图定义：2 种空间底图 */
+/** 房型（底图）定义 */
 export interface BgDef {
   key: string;
   name: string;
   desc: string;
-  color: string;
-  wallColor: string;
+  color: string;      // 地面主色
+  wallColor: string;  // 墙面 / 轮廓色
+  beds: number;       // 可容纳床位数，0 表示非宿舍空间
 }
 
-/** 物件定义：6 种可摆放物件 */
+/** 物件定义 */
 export interface ItemDef {
   type: string;
   name: string;
   w: number;
   h: number;
-  color: string;
+  color: string;      // 默认色，实际绘制时按风格覆盖
   icon: string;
+}
+
+/** 装修风格定义：一套配色主题 */
+export interface ThemeDef {
+  key: string;
+  name: string;
+  desc: string;
+  wall: string;        // 墙面
+  floor: string;       // 地面
+  rug: string;         // 地毯 / 中心装饰
+  accent: string;      // 强调色（选中框、按钮、角标）
+  ink: string;         // 主文字色
+  itemText: string;    // 物件上的文字色
+  itemColors: Record<string, string>; // 各类型物件的配色
 }
 
 /** 逻辑画布尺寸（单位 vp） */
@@ -34,22 +54,21 @@ export const MAX_PLANS: number = 5;
 export const MIN_SCALE: number = 0.5;
 export const MAX_SCALE: number = 2.0;
 
+/** 覆盖比例阈值，超过即判定为明显重叠 */
+export const CONFLICT_RATIO: number = 0.12;
+
+/** 默认装修风格 */
+export const DEFAULT_STYLE: string = 'ballet';
+
+/** 房型库 */
 export class BgLib {
   static readonly ALL: BgDef[] = [
-    {
-      key: 'dorm',
-      name: '四人宿舍',
-      desc: '上床下桌 · 约 6㎡',
-      color: '#EDF4FF',
-      wallColor: '#D7E6F7'
-    },
-    {
-      key: 'booth',
-      name: '社团展位',
-      desc: '3m × 3m 标准摊位',
-      color: '#FFF5E9',
-      wallColor: '#F6DFC4'
-    }
+    { key: 'single', name: '单人间', desc: '独居 · 约 5㎡', color: '#EDF4FF', wallColor: '#D7E6F7', beds: 1 },
+    { key: 'double', name: '双人间', desc: '两人合住 · 约 8㎡', color: '#EFF7F1', wallColor: '#D5E8DC', beds: 2 },
+    { key: 'dorm', name: '四人间', desc: '上床下桌 · 约 12㎡', color: '#F4F1FB', wallColor: '#DED6F2', beds: 4 },
+    { key: 'six', name: '六人间', desc: '上下铺 · 约 16㎡', color: '#FFF7EF', wallColor: '#F2E0CB', beds: 6 },
+    { key: 'eight', name: '八人间', desc: '上下铺 · 约 20㎡', color: '#F3F6FA', wallColor: '#D9E2EC', beds: 8 },
+    { key: 'booth', name: '社团展位', desc: '3m × 3m 标准摊位', color: '#FFF5E9', wallColor: '#F6DFC4', beds: 0 }
   ];
 
   static find(key: string): BgDef {
@@ -62,6 +81,119 @@ export class BgLib {
   }
 }
 
+/** 装修风格库 */
+export class ThemeLib {
+  static readonly ALL: ThemeDef[] = [
+    {
+      key: 'ballet',
+      name: '粉色芭蕾风',
+      desc: '奶油粉 × 丝带白',
+      wall: '#FCEBEF',
+      floor: '#F6DDE4',
+      rug: '#EBB8C7',
+      accent: '#E07A98',
+      ink: '#4A3B42',
+      itemText: '#7A4B5C',
+      itemColors: {
+        'bed': '#F7C6D2',
+        'desk': '#FBE7ED',
+        'chair': '#E9A8BC',
+        'wardrobe': '#E39AB2',
+        'shelf': '#F2D6DE',
+        'lamp': '#FFD9A0'
+      }
+    },
+    {
+      key: 'tech',
+      name: '未来科技风',
+      desc: '深空蓝 × 电子青',
+      wall: '#1B2340',
+      floor: '#11162A',
+      rug: '#22305A',
+      accent: '#38E1FF',
+      ink: '#DDE6FF',
+      itemText: '#BFE9FF',
+      itemColors: {
+        'bed': '#2E4A7A',
+        'desk': '#1F3556',
+        'chair': '#4C6FA8',
+        'wardrobe': '#23385C',
+        'shelf': '#3A5A88',
+        'lamp': '#38E1FF'
+      }
+    },
+    {
+      key: 'forest',
+      name: '森系清新风',
+      desc: '苔绿 × 原木米',
+      wall: '#EAF3E4',
+      floor: '#CBDCC3',
+      rug: '#B9D0B0',
+      accent: '#4E9A76',
+      ink: '#33402F',
+      itemText: '#3F5540',
+      itemColors: {
+        'bed': '#A8C4A2',
+        'desk': '#C9B79A',
+        'chair': '#8FAE8B',
+        'wardrobe': '#7E9C86',
+        'shelf': '#A9C3A4',
+        'lamp': '#F2D08A'
+      }
+    },
+    {
+      key: 'vintage',
+      name: '复古木屋风',
+      desc: '胡桃木 × 暖橙砖',
+      wall: '#F5E7D2',
+      floor: '#A8845C',
+      rug: '#C79B69',
+      accent: '#B5713F',
+      ink: '#4A3728',
+      itemText: '#5C4230',
+      itemColors: {
+        'bed': '#B98A6A',
+        'desk': '#A8764F',
+        'chair': '#8C6239',
+        'wardrobe': '#7A5236',
+        'shelf': '#9C7550',
+        'lamp': '#E8C170'
+      }
+    }
+  ];
+
+  /** 按风格键取主题，未知键回落到默认风格（异常兜底） */
+  static find(key: string): ThemeDef {
+    for (let i = 0; i < ThemeLib.ALL.length; i++) {
+      if (ThemeLib.ALL[i].key === key) {
+        return ThemeLib.ALL[i];
+      }
+    }
+    return ThemeLib.ALL[0];
+  }
+
+  /** 判断风格键是否合法 */
+  static has(key: string): boolean {
+    for (let i = 0; i < ThemeLib.ALL.length; i++) {
+      if (ThemeLib.ALL[i].key === key) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** 取某类物件在该风格下的颜色 */
+  static colorOf(themeKey: string, itemType: string): string {
+    const t: ThemeDef = ThemeLib.find(themeKey);
+    const c: string | undefined = t.itemColors[itemType];
+    if (c === undefined) {
+      return ItemLib.find(itemType).color;
+    }
+    return c;
+  }
+}
+
+/** 物件库 */
 export class ItemLib {
   static readonly ALL: ItemDef[] = [
     { type: 'bed', name: '单人床', w: 100, h: 66, color: '#7BA7D7', icon: 'B' },
@@ -122,14 +254,16 @@ export class PlacedItem {
 export class SpacePlan {
   id: string = '';
   name: string = '';
-  bg: string = 'dorm';
+  bg: string = 'dorm';              // 房型键
+  style: string = DEFAULT_STYLE;   // 装修风格键
   items: PlacedItem[] = [];
   updatedAt: number = 0;
 
-  constructor(id: string, name: string, bg: string) {
+  constructor(id: string, name: string, bg: string, style: string = DEFAULT_STYLE) {
     this.id = id;
     this.name = name;
     this.bg = bg;
+    this.style = style;
     this.updatedAt = Date.now();
   }
 
