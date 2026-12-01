@@ -104,7 +104,13 @@ struct Editor {
       if (t === 'shelf') {
         return $r('app.media.furni_tech_shelf');
       }
-      return $r('app.media.furni_tech_lamp');
+      if (t === 'sofa') {
+        return $r('app.media.furni_tech_sofa');
+      }
+      if (t === 'tea') {
+        return $r('app.media.furni_tech_tea');
+      }
+      return $r('app.media.furni_tech_shelf');
     }
     if (s === 'forest') {
       if (t === 'bed') {
@@ -122,7 +128,13 @@ struct Editor {
       if (t === 'shelf') {
         return $r('app.media.furni_forest_shelf');
       }
-      return $r('app.media.furni_forest_lamp');
+      if (t === 'sofa') {
+        return $r('app.media.furni_forest_sofa');
+      }
+      if (t === 'tea') {
+        return $r('app.media.furni_forest_tea');
+      }
+      return $r('app.media.furni_forest_shelf');
     }
     if (s === 'vintage') {
       if (t === 'bed') {
@@ -140,7 +152,13 @@ struct Editor {
       if (t === 'shelf') {
         return $r('app.media.furni_vintage_shelf');
       }
-      return $r('app.media.furni_vintage_lamp');
+      if (t === 'sofa') {
+        return $r('app.media.furni_vintage_sofa');
+      }
+      if (t === 'tea') {
+        return $r('app.media.furni_vintage_tea');
+      }
+      return $r('app.media.furni_vintage_shelf');
     }
     if (t === 'bed') {
       return $r('app.media.furni_ballet_bed');
@@ -157,7 +175,13 @@ struct Editor {
     if (t === 'shelf') {
       return $r('app.media.furni_ballet_shelf');
     }
-    return $r('app.media.furni_ballet_lamp');
+    if (t === 'sofa') {
+      return $r('app.media.furni_ballet_sofa');
+    }
+    if (t === 'tea') {
+      return $r('app.media.furni_ballet_tea');
+    }
+    return $r('app.media.furni_ballet_shelf');
   }
 
   /** 把 items 同步给渲染层（按 z 升序，保证上层盖住下层） */
