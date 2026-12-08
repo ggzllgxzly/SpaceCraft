@@ -276,6 +276,7 @@ export class ItemLib {
 }
 
 /** 画布上的一个物件实例 */
+@Observed
 export class PlacedItem {
   id: string = '';
   type: string = '';

@@ -136,25 +136,24 @@ function furniResOf(s: string, t: string): Resource {
  *  直接用 @Builder 画，属性变了 ArkUI 不会重新渲染（ForEach 只按 id 复用组件） */
 @Component
 struct FurniNode {
-  @Prop type: string = 'bed';
+  // 直接持有数据对象的引用：位置、尺寸、角度变化时由 @Observed 通知本组件刷新
+  @ObjectLink item: PlacedItem;
   @Prop styleKey: string = DEFAULT_STYLE;
-  @Prop centerX: number = 0;
-  @Prop centerY: number = 0;
-  @Prop itemW: number = 0;
-  @Prop itemH: number = 0;
-  @Prop rotation: number = 0;
   @Prop picked: boolean = false;
   @Prop conflict: boolean = false;
   @Prop frameColor: string = '#3B6FE0';
 
   build() {
-    Image(furniResOf(this.styleKey, this.type))
-      .width(this.itemW)
-      .height(this.itemH)
+    Image(furniResOf(this.styleKey, this.item.type))
+      .width(ItemLib.find(this.item.type).w * this.item.scale)
+      .height(ItemLib.find(this.item.type).h * this.item.scale)
       .objectFit(ImageFit.Contain)
       .position({ x: 0, y: 0 })
-      .translate({ x: this.centerX - this.itemW / 2, y: this.centerY - this.itemH / 2 })
-      .rotate({ angle: this.rotation, centerX: '50%', centerY: '50%' })
+      .translate({
+        x: this.item.x - ItemLib.find(this.item.type).w * this.item.scale / 2,
+        y: this.item.y - ItemLib.find(this.item.type).h * this.item.scale / 2
+      })
+      .rotate({ angle: this.item.rotation, centerX: '50%', centerY: '50%' })
       .border({
         width: this.conflict || this.picked ? 2 : 0,
         color: this.conflict ? '#E4503E' : this.frameColor,
@@ -182,6 +181,8 @@ struct Editor {
   // 历史栈本身参与观察，撤销按钮的可用性直接由它推导，避免派生状态漏刷
   @State history: string[] = [];
   @State hIndex: number = -1;
+  // 撤销重做时递增，让家具层按新 key 整批重建，不依赖复用组件时的参数回填
+  @State renderVersion: number = 0;
   @State conflictIds: string[] = [];
 
   // 拖动状态
@@ -667,6 +668,7 @@ struct Editor {
     this.conflictCount = 0;
     // 渲染层读的是 viewItems，回退后必须同步，否则界面看不到变化
     this.syncView();
+    this.renderVersion = this.renderVersion + 1;
     this.checkConflicts(false);
   }
 
@@ -682,6 +684,7 @@ struct Editor {
     this.conflictIds = [];
     this.conflictCount = 0;
     this.syncView();
+    this.renderVersion = this.renderVersion + 1;
     this.checkConflicts(false);
   }
 
@@ -896,18 +899,13 @@ struct Editor {
 
         ForEach(this.viewItems, (it: PlacedItem) => {
           FurniNode({
-            type: it.type,
+            item: it,
             styleKey: this.styleKey,
-            centerX: it.x,
-            centerY: it.y,
-            itemW: ItemLib.find(it.type).w * it.scale,
-            itemH: ItemLib.find(it.type).h * it.scale,
-            rotation: it.rotation,
             picked: this.selectedId === it.id,
             conflict: this.conflictIds.indexOf(it.id) >= 0,
             frameColor: ThemeLib.find(this.styleKey).accent
           })
-        }, (it: PlacedItem) => it.id)
+        }, (it: PlacedItem) => it.id + '#' + this.renderVersion)
       }
       .width(CANVAS_W)
       .height(CANVAS_H)
