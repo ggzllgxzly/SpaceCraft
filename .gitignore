@@ -11,3 +11,5 @@
 **/.test
 /.appanalyzer
 /_tmp_assets
+# Office 打开文档时产生的临时锁文件
+~$*
