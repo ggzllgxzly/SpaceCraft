@@ -179,8 +179,9 @@ struct Editor {
 
   private planId: string = '';
   private ctxReady: boolean = false;
-  private history: string[] = [];
-  private hIndex: number = -1;
+  // 历史栈本身参与观察，撤销按钮的可用性直接由它推导，避免派生状态漏刷
+  @State history: string[] = [];
+  @State hIndex: number = -1;
   @State conflictIds: string[] = [];
 
   // 拖动状态
@@ -664,6 +665,8 @@ struct Editor {
     this.canRedo = this.hIndex < this.history.length - 1;
     this.conflictIds = [];
     this.conflictCount = 0;
+    // 渲染层读的是 viewItems，回退后必须同步，否则界面看不到变化
+    this.syncView();
     this.checkConflicts(false);
   }
 
@@ -678,6 +681,7 @@ struct Editor {
     this.canRedo = this.hIndex < this.history.length - 1;
     this.conflictIds = [];
     this.conflictCount = 0;
+    this.syncView();
     this.checkConflicts(false);
   }
 
@@ -762,12 +766,33 @@ struct Editor {
   @Builder
   actionBar() {
     Row({ space: 8 }) {
-      this.barButton('↶ 撤销', this.canUndo, () => {
-        this.undo();
-      })
-      this.barButton('↷ 重做', this.canRedo, () => {
-        this.redo();
-      })
+      // 直达读取 this.canUndo：参数方式传入时状态变化不会重算按钮，指过去会出现点了没反应
+      Text('↶ 撤销')
+        .fontSize(13)
+        .fontColor(this.hIndex > 0 ? '#3C4A5E' : '#C2C9D4')
+        .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+        .backgroundColor(this.hIndex > 0 ? '#FFFFFF' : '#F1F3F6')
+        .borderRadius(8)
+        .onClick(() => {
+          if (this.hIndex > 0) {
+            this.undo();
+          } else {
+            promptAction.showToast({ message: '已经回到第一步了', duration: 1200 });
+          }
+        })
+      Text('↷ 重做')
+        .fontSize(13)
+        .fontColor(this.hIndex < this.history.length - 1 ? '#3C4A5E' : '#C2C9D4')
+        .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+        .backgroundColor(this.hIndex < this.history.length - 1 ? '#FFFFFF' : '#F1F3F6')
+        .borderRadius(8)
+        .onClick(() => {
+          if (this.hIndex < this.history.length - 1) {
+            this.redo();
+          } else {
+            promptAction.showToast({ message: '已经是最新一步了', duration: 1200 });
+          }
+        })
       this.barButton('换风格', true, () => {
         this.nextStyle();
       })
