@@ -1,5 +1,5 @@
 /**
- * LocalUnit.test.ets —— SpaceCraft 本地单元测试
+ * LocalUnit.test.ets —— 方寸间本地单元测试
  * 覆盖：正常（编解码往返、重叠检测）、边界（缩放钳制、画布钳制、方案上限）、异常（损坏 JSON、空名称）
  * 运行方式：DevEco Studio 中右键 Run 'LocalUnit.test'，或命令行 hvigorw test
  */

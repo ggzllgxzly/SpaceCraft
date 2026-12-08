@@ -232,7 +232,7 @@ struct Index {
       Column() {
         // 顶部标题
         Column({ space: 6 }) {
-          Text('空间造物局')
+          Text('方寸间')
             .fontSize(26)
             .fontWeight(FontWeight.Bold)
             .fontColor('#1F2937')
